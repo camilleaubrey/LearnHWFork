@@ -1,0 +1,2 @@
+My widget will be an interactive physics electric circuit simulator where learners can connect resistors and wires to a power supply, adjust the voltage and current, and see how the circuit responds. Users can experiment with different circuit configurations and observe the changes in the brightness of the bulbs, the current, voltage, and resistance. The widget will remember the circuit settup and previous configurations. This is better than the way I was taught becuase it shows real-time visuals students can use on their own time. 
+
