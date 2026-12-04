@@ -617,11 +617,16 @@ a.link:hover { text-decoration: underline; }
   background: #fff;
   border-bottom: 1px solid var(--hw-border);
 }
-.hw-topnav__inner { display:flex; align-items:center; gap: 1rem; padding: .5rem 0; }
+.hw-topnav__inner { display:grid; grid-template-columns: 1fr auto 1fr; align-items:center; gap: 1rem; padding: .5rem 0; }
 .hw-brand { color: var(--hw-black); text-decoration: none; font-weight: 800; }
-.hw-nav { margin-left: auto; display:flex; gap: .75rem; }
+.hw-nav { margin-left: auto; display:flex; justify-content: flex-end; gap: .75rem; }
 .hw-nav__link { padding: .35rem .65rem; border-radius: var(--hw-radius-xs); text-decoration:none; color: var(--hw-secondary-black); }
 .hw-nav__link.active, .hw-nav__link:hover { background: var(--hw-secondary-khaki-20); }
+
+@media (max-width: 640px) {
+  .hw-topnav__inner { grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; }
+  .hw-nav { grid-column: 1 / -1; margin-left: 0; justify-content: center; flex-wrap: wrap; gap: .25rem; }
+}
 
 .hw-footer { padding: 1rem 0; border-top: 1px solid var(--hw-border); background: #fff; margin-top: 2rem; }
 

@@ -1,0 +1,52 @@
+.circuit-page { min-height: 75vh; }
+.circuit-builder-shell { grid-template-columns: 290px minmax(0, 1fr); }
+.circuit-page p { color: var(--hw-secondary-black); }
+.circuit-controls { display: flex; flex-direction: column; gap: 1.25rem; }
+.circuit-controls .range { margin-top: -.75rem; }
+.circuit-controls .select { width: 100%; min-width: 0; font-size: 1rem; }
+.circuit-button-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.circuit-button-row .btn { font-size: .875rem; min-height: 42px; }
+.circuit-presets { margin: 1rem 0; }
+.circuit-board-scroll { overflow: auto; max-height: 620px; border: 1px solid var(--hw-border); margin-top: 1rem; background: white; }
+.circuit-board { display: block; max-width: none; color: var(--hw-secondary-black); font-family: var(--hw-font-sans); font-size: 16px; touch-action: none; user-select: none; }
+.circuit-part { cursor: grab; }
+.circuit-part:active { cursor: grabbing; }
+.circuit-part-label { fill: var(--hw-secondary-black); font-size: 15px; pointer-events: none; }
+.circuit-terminal { cursor: crosshair; }
+.circuit-terminal:hover circle:last-child { fill: var(--hw-brand-gold); }
+.circuit-wire-hit { cursor: pointer; }
+.circuit-wire-handle { cursor: move; touch-action: none; }
+.circuit-rotation-handle { cursor: grab; touch-action: none; }
+.circuit-rotation-handle:active { cursor: grabbing; }
+.circuit-wire-options summary { cursor: pointer; font-size: .875rem; color: var(--hw-brand-red); font-weight: 600; }
+.circuit-wire-options__fields { display: grid; gap: .65rem; margin-top: 1rem; }
+.circuit-board [tabindex]:focus-visible { outline: 3px solid var(--hw-brand-red); outline-offset: 5px; }
+.circuit-action-message { min-height: 3rem; font-size: .875rem; }
+.circuit-status--short { background: var(--hw-secondary-orange-20); padding: .75rem; }
+.circuit-table-scroll { overflow-x: auto; }
+.circuit-table-scroll .table { min-width: 540px; }
+.circuit-text-button { border: 0; background: transparent; font: inherit; color: var(--hw-brand-red); text-decoration: underline; cursor: pointer; text-align: left; }
+.circuit-controls label { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; font-size: 1rem; }
+.circuit-controls output { color: var(--hw-brand-red); font-variant-numeric: tabular-nums; }
+.circuit-component-controls { border-top: 1px solid var(--hw-border); padding-top: 1rem; }
+.circuit-component-controls .btn { margin-block: .75rem; }
+.circuit-library form { display: grid; gap: .65rem; margin-block: 1rem; }
+.circuit-saved-list { list-style: none; padding: 0; margin: 1rem 0 0; }
+.circuit-saved-list li { border-top: 1px solid var(--hw-border); padding-block: 1rem; overflow-wrap: anywhere; }
+.circuit-saved-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .65rem; }
+.circuit-page .circuit-hint { margin: .25rem 0 0; font-size: .875rem; }
+.circuit-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.circuit-diagram { width: 100%; height: auto; display: block; margin: 1rem 0; }
+.circuit-diagram-label { font-family: var(--hw-font-sans); font-size: 18px; fill: var(--hw-secondary-black); }
+.circuit-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.circuit-page .metric__label { font-size: .875rem; color: var(--hw-secondary-black); }
+.circuit-status { border-left: 3px solid var(--hw-brand-red); padding-left: .75rem; }
+.circuit-explanation { margin-top: 1rem; }
+.circuit-page button:focus-visible { outline: 3px solid var(--hw-brand-red); outline-offset: 3px; }
+@media (max-width: 900px) {
+  .circuit-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .circuit-builder-shell { grid-template-columns: 1fr; }
+  .circuit-board-scroll { max-height: 480px; }
+}

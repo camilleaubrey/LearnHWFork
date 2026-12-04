@@ -40,6 +40,7 @@ const QuadraticExplorer = lazy(() => import('./pages/QuadraticExplorer.tsx'))
 const Sha1FlowExplorer = lazy(() => import('./pages/Sha1FlowExplorer.tsx'))
 const RsaCrackerExplorer = lazy(() => import('./pages/RsaCrackerExplorer.tsx'))
 const Cryptography = lazy(() => import('./pages/overviews/Cryptography.tsx'))
+const CircuitExplorer = lazy(() => import('./pages/CircuitExplorer.tsx'))
 
 function DeckLoading() {
   return (
@@ -73,6 +74,7 @@ const PAGE_NAMES: Record<string, string> = {
   '/chem': 'Chemistry',
   '/econ': 'Economics',
   '/history': 'History',
+  '/physics': 'Physics',
   '/teaching-resources': 'Teaching Resources',
   '/teaching-resources/lessons': 'Lessons',
   '/teaching-resources/lessons/computer-science': 'Computer Science Lessons',
@@ -96,7 +98,7 @@ function TopNav() {
 
   return (
     <header className="hw-topnav">
-      <div className="container container--wide hw-topnav__inner" style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+      <div className="container container--wide hw-topnav__inner">
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <NavLink to="/" end className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <HomeIcon />
@@ -108,7 +110,7 @@ function TopNav() {
           )}
         </div>
         <Link to="/" className="hw-brand" style={{ textAlign: 'center' }}>Harvard‑Westlake</Link>
-        <nav className="hw-nav" style={{ justifyContent: 'flex-end' }}>
+        <nav className="hw-nav">
           <NavLink to="/teaching-resources" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`}>Teaching Resources</NavLink>
           <NavLink to="/mobile" className={({ isActive }) => `hw-nav__link${isActive ? ' active' : ''}`}>Mobile Fullscreen</NavLink>
         </nav>
@@ -130,6 +132,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="math" element={<Math />} />
+        <Route path="physics" element={lazyRoute(<CircuitExplorer />)} />
+        <Route path="physics/circuit-explorer" element={lazyRoute(<CircuitExplorer />)} />
         <Route path="math/overview" element={<Navigate to="/#subject-math" replace />} />
         <Route path="math/quadratic-explorer" element={lazyRoute(<QuadraticExplorer />)} />
         <Route path="math/:widget" element={<WidgetRoute widgets={MATH_WIDGETS} backTo="/math" />} />
