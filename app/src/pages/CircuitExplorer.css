@@ -7,7 +7,6 @@
 .circuit-button-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .circuit-button-row .btn { font-size: .875rem; min-height: 42px; }
 .circuit-presets { margin: 1rem 0; }
-.circuit-board-scroll { overflow: auto; max-height: 620px; border: 1px solid var(--hw-border); margin-top: 1rem; background: white; }
 .circuit-board { display: block; max-width: none; color: var(--hw-secondary-black); font-family: var(--hw-font-sans); font-size: 16px; touch-action: none; user-select: none; }
 .circuit-part { cursor: grab; }
 .circuit-part:active { cursor: grabbing; }
@@ -50,3 +49,11 @@
   .circuit-builder-shell { grid-template-columns: 1fr; }
   .circuit-board-scroll { max-height: 480px; }
 }
+
+
+.circuit-board-viewport { overflow: hidden; border: 1px solid var(--hw-border); margin-top: 1rem; background: white; overscroll-behavior: contain; }
+.circuit-board-viewport .circuit-board { width: 100%; height: 600px; }
+.circuit-pan-surface { cursor: grab; }
+.circuit-pan-surface:active { cursor: grabbing; }
+.circuit-resistance-input { width: 5rem; }
+.circuit-action-message:empty { display: none; }

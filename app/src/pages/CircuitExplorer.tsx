@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { MetricsDisplay, WidgetShell } from '../components/widget'
 import CircuitBoard, { type CircuitSelection } from '../components/CircuitBoard'
-import { calculateCircuit, exampleCircuit, terminalPositions, type CircuitPart, type CircuitSettings } from '../utils/circuitGraph'
+import { calculateCircuit, terminalPositions, type CircuitPart, type CircuitSettings, type Point } from '../utils/circuitGraph'
 import { CIRCUIT_STORAGE_KEY, emptyCircuitLibrary, parseCircuitLibrary } from '../utils/circuitStorage'
 import './CircuitExplorer.css'
 
@@ -23,6 +23,8 @@ export default function CircuitExplorer() {
   const [to, setTo] = useState('supply:-')
   const [past, setPast] = useState<CircuitSettings[]>([])
   const [future, setFuture] = useState<CircuitSettings[]>([])
+  const viewCenter = useRef<Point>({ x: 440, y: 280 })
+  const updateViewCenter = useCallback((point: Point) => { viewCenter.current = point }, [])
   const circuit = library.current
   const result = useMemo(() => calculateCircuit(circuit), [circuit])
   const positions = terminalPositions(circuit)
@@ -45,6 +47,7 @@ export default function CircuitExplorer() {
   }, [library])
 
   function change(next: CircuitSettings) {
+    setPending(null)
     setPast(previous => [...previous.slice(-49), circuit])
     setFuture([])
     setLibrary(previous => ({ ...previous, current: next }))
@@ -82,8 +85,10 @@ export default function CircuitExplorer() {
 
   function addPart(kind: CircuitPart['kind']) {
     let slot = 0
-    while (circuit.parts.some(part => Math.abs(part.x - (360 + slot % 3 * 230)) < 140 && Math.abs(part.y - (120 + Math.floor(slot / 3) * 180)) < 120)) slot++
-    const part = { id: crypto.randomUUID(), kind, resistance: 10, rotation: 0, x: 360 + slot % 3 * 230, y: 120 + Math.floor(slot / 3) * 180 }
+    const center = viewCenter.current
+    const position = () => ({ x: Math.round((center.x + slot % 3 * 180) / 10) * 10, y: Math.round((center.y + Math.floor(slot / 3) * 150) / 10) * 10 })
+    while (circuit.parts.some(part => Math.abs(part.x - position().x) < 140 && Math.abs(part.y - position().y) < 120)) slot++
+    const part = { id: crypto.randomUUID(), kind, closed: false, resistance: 10, rotation: 0, ...position() }
     change({ ...circuit, parts: [...circuit.parts, part] })
     setSelected({ kind: 'part', id: part.id })
     setMessage(`Added ${kind}. Drag from a red terminal to another component to connect it.`)
@@ -149,30 +154,29 @@ export default function CircuitExplorer() {
     short: 'Short circuit: wires connect the supply terminals without resistance. Remove or reconnect a wire. An ideal supply has no finite current reading here.',
   }[result.status]
   const terminalOptions = Object.keys(positions).map(id => <option key={id} value={id}>{terminalName(id)}</option>)
-  const selectedReading = selectedPart ? result.readings[selectedPart.id] : undefined
 
   return <main className="page circuit-page">
     <div className="container container--wide">
       <p className="eyebrow">Physics · Electricity</p>
       <h1 className="h1 red">Circuit Explorer</h1>
-      <p>Add bulbs, resistors, and wires. Build your own series, parallel, or mixed circuit.</p>
+      <p>Add bulbs, resistors, switches, and wires. Build your own series, parallel, or mixed circuit.</p>
       <WidgetShell className="circuit-builder-shell" controls={<>
         <section className="panel circuit-controls">
           <h2 className="h5">Build your circuit</h2>
           <label htmlFor="circuit-voltage">Supply voltage <output>{circuit.voltage.toFixed(1)} V</output></label>
           <input className="range" id="circuit-voltage" type="range" min="0" max="12" step="0.5" value={circuit.voltage} onChange={e => change({ ...circuit, voltage: Number(e.target.value) })} />
-          <button className="btn" aria-pressed={circuit.closed} onClick={() => change({ ...circuit, closed: !circuit.closed })}>{circuit.closed ? 'Open supply switch' : 'Close supply switch'}</button>
+          {!circuit.closed && <button className="btn" onClick={() => change({ ...circuit, closed: true })}>Turn supply on</button>}
           <div className="circuit-button-row">
             <button className="btn btn--outline" onClick={() => addPart('bulb')}>Add bulb</button>
             <button className="btn btn--outline" onClick={() => addPart('resistor')}>Add resistor</button>
-            <button className="btn btn--outline" onClick={() => addPart('junction')}>Add junction</button>
+            <button className="btn btn--outline" onClick={() => addPart('switch')}>Add switch</button>
           </div>
-          <p className="circuit-hint">Add as many as you need. New components start unconnected.</p>
-          <div className="circuit-button-row"><button className="btn btn--outline" disabled={!past.length} onClick={undo}>Undo</button><button className="btn btn--outline" disabled={!future.length} onClick={redo}>Redo</button></div>
+
+          <div className="circuit-button-row"><button className="btn btn--outline" disabled={!past.length} onClick={undo}>Undo</button><button className="btn btn--outline" disabled={!future.length} onClick={redo}>Redo</button><button className="btn btn--outline" disabled={!selectedPart && !selectedWire} onClick={removeSelected}>Delete</button></div>
         </section>
         <section className="panel circuit-controls">
           <h2 className="h5">Connect wires</h2>
-          <p className="circuit-hint"><strong>Drag a red terminal</strong> onto another terminal, bulb, or resistor. Release when the target glows gold. Share terminals to create branches.</p>
+          <p className="circuit-hint">Drag between terminals or wires to connect.</p>
           <details className="circuit-wire-options">
             <summary>Choose terminals by name</summary>
             <div className="circuit-wire-options__fields">
@@ -184,24 +188,6 @@ export default function CircuitExplorer() {
             </div>
           </details>
           {pending && positions[pending] && <button className="btn btn--ghost" onClick={() => { setPending(null); setMessage('Wire cancelled.') }}>Cancel wire</button>}
-        </section>
-        <section className="panel circuit-controls">
-          <h2 className="h5">{selectedPart ? partName(selectedPart) : selectedWire ? 'Selected wire' : 'Selection'}</h2>
-          {selectedPart && selectedPart.kind !== 'junction' ? <>
-            <label htmlFor="part-resistance">Resistance <output>{selectedPart.resistance} Ω</output></label>
-            <input className="range" id="part-resistance" type="range" min="5" max="100" step="5" value={selectedPart.resistance} onChange={e => change({ ...circuit, parts: circuit.parts.map(part => part.id === selectedPart.id ? { ...part, resistance: Number(e.target.value) } : part) })} />
-            <label htmlFor="part-rotation">Rotation <output>{selectedPart.rotation ?? 0}°</output></label>
-            <input className="range" id="part-rotation" type="range" min="0" max="360" step="1" value={selectedPart.rotation ?? 0} onChange={e => change({ ...circuit, parts: circuit.parts.map(part => part.id === selectedPart.id ? { ...part, rotation: Number(e.target.value) } : part) })} />
-            <label htmlFor="part-angle">Angle in degrees</label>
-            <input className="input" id="part-angle" type="number" min="0" max="360" step="1" value={selectedPart.rotation ?? 0} onChange={e => {
-              if (!e.target.value) return
-              const angle = Number(e.target.value)
-              if (Number.isFinite(angle)) change({ ...circuit, parts: circuit.parts.map(part => part.id === selectedPart.id ? { ...part, rotation: Math.min(360, Math.max(0, Math.round(angle))) } : part) })
-            }} />
-            <p className="circuit-hint">Drag the component’s gold rotation handle, or set any angle from 0° to 360°.</p>
-            {selectedReading && <p>{result.status === 'short' ? 'Readings unavailable during a supply short.' : `${selectedReading.current.toFixed(3)} A · ${selectedReading.voltage.toFixed(2)} V · ${selectedReading.power.toFixed(2)} W`}</p>}
-          </> : <p className="circuit-hint">{selectedWire ? 'Drag a blue wire end onto a different bulb, resistor, or terminal to reconnect it. The gold square changes the route.' : selectedPart ? 'Connect several wires here to create a shared electrical node.' : 'Select a component to rotate it or change its resistance. Drag red terminals to add wires.'}</p>}
-          {(selectedPart || selectedWire) && <button className="btn btn--outline" onClick={removeSelected}>Remove {selectedWire ? 'wire' : 'component'}</button>}
         </section>
         <section className="panel circuit-library">
           <h2 className="h5">My circuits</h2>
@@ -225,14 +211,11 @@ export default function CircuitExplorer() {
         <section className="panel">
           <div className="circuit-heading"><h2 className="h5">Circuit workbench</h2><span className="badge badge--neutral">{circuit.parts.filter(part => part.kind !== 'junction').length} components · {circuit.wires.length} wires</span></div>
           <div className="circuit-button-row circuit-presets">
-            <button className="btn btn--outline" onClick={() => { load(exampleCircuit('series')); setMessage('Loaded two 10 Ω bulbs in series. Use Undo to return to your circuit.') }}>Series example</button>
-            <button className="btn btn--outline" onClick={() => { load(exampleCircuit('parallel')); setMessage('Loaded two 10 Ω bulbs in parallel. Use Undo to return to your circuit.') }}>Parallel example</button>
-            <button className="btn btn--ghost" onClick={() => { load(exampleCircuit()); setMessage('Reset circuit. Named saves are kept; Undo restores your layout.') }}>Reset circuit</button>
-            <button className="btn btn--ghost" onClick={() => { load({ voltage: circuit.voltage, closed: true, parts: [], wires: [] }); setMessage('Empty workbench. Add components and connect their terminals. Undo restores your circuit.') }}>Clear workbench</button>
+            <button className="btn btn--ghost" onClick={() => { load({ voltage: circuit.voltage, closed: true, parts: [], wires: [] }); setMessage('Workbench cleared.') }}>Clear workbench</button>
           </div>
-          <p className="circuit-hint">Drag red terminals to connect wires. Select a component and drag its gold handle to rotate it. Select a wire and drag a blue end to reconnect it. Crossing wires connect only at shared terminals or junctions.</p>
-          <CircuitBoard circuit={circuit} result={result} selected={selected} pending={pending} onSelect={setSelected} onConnect={pickTerminal} onWireConnect={(a, b) => { setPending(null); connect(a, b) }} onChange={change} onMessage={setMessage} />
-          <p className="circuit-action-message" role="status">{message || 'Drag from a red terminal to another component to connect a wire.'}</p>
+          <p className="circuit-hint">Pinch to zoom · Two-finger scroll to pan · Click a switch to toggle</p>
+          <CircuitBoard circuit={circuit} result={result} selected={selected} pending={pending} onSelect={setSelected} onConnect={pickTerminal} onViewCenterChange={updateViewCenter} onDelete={removeSelected} onChange={change} onMessage={setMessage} />
+          <p className="circuit-action-message" role="status">{message}</p>
           <MetricsDisplay className="circuit-metrics" metrics={[
             { label: 'Supply voltage', value: `${circuit.voltage.toFixed(1)} V` },
             { label: 'Supply current', value: result.current === null ? '—' : `${result.current.toFixed(3)} A` },
@@ -245,19 +228,15 @@ export default function CircuitExplorer() {
           <h2 className="h5">Component readings</h2>
           <div className="circuit-table-scroll"><table className="table">
             <thead><tr><th scope="col">Component</th><th scope="col">Resistance</th><th scope="col">Voltage</th><th scope="col">Current</th><th scope="col">Power</th></tr></thead>
-            <tbody>{circuit.parts.filter(part => part.kind !== 'junction').map(part => {
+            <tbody>{circuit.parts.filter(part => part.kind === 'bulb' || part.kind === 'resistor').map(part => {
               const r = result.readings[part.id]
-              return <tr key={part.id}><th scope="row"><button className="circuit-text-button" onClick={() => setSelected({ kind: 'part', id: part.id })}>{partName(part)}</button></th><td>{part.resistance} Ω</td><td>{result.status === 'short' ? '—' : `${r.voltage.toFixed(2)} V`}</td><td>{result.status === 'short' ? '—' : `${r.current.toFixed(3)} A`}</td><td>{result.status === 'short' ? '—' : `${r.power.toFixed(2)} W`}</td></tr>
+              return <tr key={part.id}><th scope="row"><button className="circuit-text-button" onClick={() => setSelected({ kind: 'part', id: part.id })}>{partName(part)}</button></th><td><input className="input circuit-resistance-input" type="number" aria-label={`${partName(part)} resistance in ohms`} min="5" max="100" step="1" value={part.resistance} onChange={event => {
+                const resistance = Number(event.target.value)
+                if (Number.isFinite(resistance) && resistance >= 5 && resistance <= 100) change({ ...circuit, parts: circuit.parts.map(item => item.id === part.id ? { ...item, resistance } : item) })
+              }} /> Ω</td><td>{result.status === 'short' ? '—' : `${r.voltage.toFixed(2)} V`}</td><td>{result.status === 'short' ? '—' : `${r.current.toFixed(3)} A`}</td><td>{result.status === 'short' ? '—' : `${r.power.toFixed(2)} W`}</td></tr>
             })}</tbody>
           </table></div>
           {!circuit.parts.some(part => part.kind !== 'junction') && <p>Add a bulb or resistor to see readings.</p>}
-        </section>
-        <section className="panel circuit-explanation">
-          <h2 className="h5">Try series and parallel</h2>
-          <p><strong>Series:</strong> connect components end to end in one loop. The same current passes through each, and resistances add.</p>
-          <p><strong>Parallel:</strong> connect each branch between the same two terminals. Each branch gets the same voltage, and the supply current is the sum of the branch currents. Use shared terminals or junctions to split and rejoin branches.</p>
-          <p>At 6 V, two 10 Ω bulbs draw 0.30 A in series, or 0.60 A per bulb (1.20 A total) in parallel. Try the examples, then reconnect their wires.</p>
-          <p>This model uses ideal wires and a supply with a master switch. Bulbs have constant resistance; their glow follows power relative to 14.4 W. Real bulb resistance changes as the filament heats.</p>
         </section>
       </WidgetShell>
     </div>

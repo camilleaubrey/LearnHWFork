@@ -24,10 +24,11 @@ function isSettings(value: unknown): value is CircuitSettings {
   const ids = new Set<string>()
   for (const part of c.parts) {
     if (!part || typeof part.id !== 'string' || !/^[\w-]+$/.test(part.id) || ids.has(part.id)
-      || !['bulb', 'resistor', 'junction'].includes(part.kind)
+      || !['bulb', 'resistor', 'junction', 'switch'].includes(part.kind)
+      || (part.closed !== undefined && typeof part.closed !== 'boolean')
       || !Number.isFinite(part.resistance) || part.resistance < 5 || part.resistance > 100
       || (part.rotation !== undefined && (!Number.isFinite(part.rotation) || part.rotation < 0 || part.rotation > 360))
-      || !Number.isFinite(part.x) || part.x < 80 || !Number.isFinite(part.y) || part.y < 60) return false
+      || !Number.isFinite(part.x) || !Number.isFinite(part.y)) return false
     ids.add(part.id)
   }
   const endpoints = terminalPositions(value as CircuitSettings)
@@ -35,6 +36,7 @@ function isSettings(value: unknown): value is CircuitSettings {
   for (const wire of c.wires) {
     if (!wire || typeof wire.id !== 'string' || !wire.id || wireIds.has(wire.id)
       || !Object.hasOwn(endpoints, wire.from) || !Object.hasOwn(endpoints, wire.to) || wire.from === wire.to
+      || (wire.points !== undefined && (!Array.isArray(wire.points) || !wire.points.every((point: { x: number; y: number } | null) => point && Number.isFinite(point.x) && Number.isFinite(point.y))))
       || (wire.bend && (!Number.isFinite(wire.bend.x) || !Number.isFinite(wire.bend.y)))) return false
     wireIds.add(wire.id)
   }

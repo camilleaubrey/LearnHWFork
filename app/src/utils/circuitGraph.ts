@@ -1,14 +1,15 @@
 export interface CircuitPart {
   id: string
-  kind: 'bulb' | 'resistor' | 'junction'
+  kind: 'bulb' | 'resistor' | 'junction' | 'switch'
   resistance: number
   x: number
   y: number
+  closed?: boolean
   rotation?: number
 }
 
 export interface Point { x: number; y: number }
-export interface CircuitWire { id: string; from: string; to: string; bend?: Point }
+export interface CircuitWire { id: string; from: string; to: string; bend?: Point; points?: Point[] }
 export interface CircuitSettings {
   voltage: number
   closed: boolean
@@ -61,6 +62,61 @@ export function connectionTarget(settings: CircuitSettings, point: Point, exclud
     }
   }
   return null
+}
+
+/** The exact polyline rendered by the board, shared with wire hit testing. */
+export function wirePoints(settings: CircuitSettings, wire: CircuitWire): Point[] {
+  const positions = terminalPositions(settings)
+  const from = positions[wire.from], to = positions[wire.to]
+  const bend = wire.bend ?? { x: (from.x + to.x) / 2, y: to.y }
+  return [from, ...(wire.points ?? [{ x: bend.x, y: from.y }, bend, { x: to.x, y: bend.y }]), to]
+}
+
+export function wireTarget(settings: CircuitSettings, point: Point, excluded: string[] = []) {
+  let best: { wire: CircuitWire; point: Point; segment: number; distance: number } | null = null
+  for (const wire of settings.wires) {
+    if (excluded.includes(wire.id)) continue
+    const path = wirePoints(settings, wire)
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1]
+      const dx = b.x - a.x, dy = b.y - a.y
+      const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+      const projected = { x: a.x + t * dx, y: a.y + t * dy }
+      const distance = Math.hypot(projected.x - point.x, projected.y - point.y)
+      if (distance <= 14 && (!best || distance < best.distance)) best = { wire, point: projected, segment: i, distance }
+    }
+  }
+  return best
+}
+
+/** Resolve a drop into an existing terminal, an automatic wire junction, or a free end. */
+export function attachWire(settings: CircuitSettings, from: string | Point, to: string | Point, reconnect?: { id: string; end: 'from' | 'to' }): CircuitSettings {
+  const next = structuredClone(settings)
+  const excluded = reconnect ? [reconnect.id] : []
+  function node(value: string | Point): string {
+    if (typeof value === 'string') return value
+    const terminal = connectionTarget(next, value)
+    if (terminal) return terminal
+    const hit = wireTarget(next, value, excluded)
+    const point = hit?.point ?? { x: value.x, y: value.y }
+    const id = crypto.randomUUID()
+    const terminalId = `${id}:a`
+    next.parts.push({ id, kind: 'junction', resistance: 10, ...point })
+    if (hit) {
+      const path = wirePoints(next, hit.wire)
+      next.wires = next.wires.filter(w => w.id !== hit.wire.id)
+      next.wires.push(
+        { id: hit.wire.id, from: hit.wire.from, to: terminalId, points: path.slice(1, hit.segment + 1) },
+        { id: crypto.randomUUID(), from: terminalId, to: hit.wire.to, points: path.slice(hit.segment + 1, -1) },
+      )
+    }
+    return terminalId
+  }
+  const a = node(from), b = node(to)
+  if (a === b || settings.wires.some(w => w.id !== reconnect?.id && ((w.from === a && w.to === b) || (w.from === b && w.to === a)))) return settings
+  if (reconnect) next.wires = next.wires.map(w => w.id === reconnect.id ? { ...w, [reconnect.end]: b } : w)
+  else next.wires.push({ id: crypto.randomUUID(), from: a, to: b })
+  return next
 }
 
 export function exampleCircuit(kind: 'single' | 'series' | 'parallel' = 'single'): CircuitSettings {
@@ -119,10 +175,13 @@ export function calculateCircuit(settings: CircuitSettings): CircuitResult {
     return result
   }
   for (const wire of settings.wires) parent.set(root(wire.from), root(wire.to))
+  for (const part of settings.parts) {
+    if (part.kind === 'switch' && part.closed) parent.set(root(`${part.id}:a`), root(`${part.id}:b`))
+  }
   const positive = root('supply:+')
   const negative = root('supply:-')
   const readings: Record<string, PartReading> = {}
-  const loads = settings.parts.filter(part => part.kind !== 'junction')
+  const loads = settings.parts.filter(part => part.kind === 'bulb' || part.kind === 'resistor')
   for (const part of loads) readings[part.id] = { voltage: 0, current: 0, power: 0 }
   if (positive === negative) return {
     status: settings.closed ? 'short' : 'switch-open', current: settings.closed ? null : 0,
